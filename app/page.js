@@ -1,5 +1,8 @@
 "use client";
+
 import { useMemo, useState } from "react";
+
+const WHATSAPP_NUMBER = "923127671112"; // Replace with your business WhatsApp number, e.g. 923075506868
 
 export default function PremiumPakistanStorefront() {
   const products = [
@@ -75,6 +78,15 @@ export default function PremiumPakistanStorefront() {
   const [selectedSize, setSelectedSize] = useState(products[0].sizes[0]);
   const [cart, setCart] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [customer, setCustomer] = useState({
+    name: "",
+    phone: "",
+    city: "",
+    address: "",
+    paymentMethod: "Cash on Delivery",
+    notes: "",
+  });
 
   function openProduct(product) {
     setSelectedProduct(product);
@@ -114,6 +126,10 @@ export default function PremiumPakistanStorefront() {
     setCart((currentCart) => currentCart.filter((item) => item.cartKey !== cartKey));
   }
 
+  function updateCustomer(field, value) {
+    setCustomer((currentCustomer) => ({ ...currentCustomer, [field]: value }));
+  }
+
   const cartCount = useMemo(
     () => cart.reduce((total, item) => total + item.quantity, 0),
     [cart]
@@ -123,6 +139,39 @@ export default function PremiumPakistanStorefront() {
     () => cart.reduce((total, item) => total + item.price * item.quantity, 0),
     [cart]
   );
+
+  const deliveryFee = subtotal >= 7000 || subtotal === 0 ? 0 : 250;
+  const grandTotal = subtotal + deliveryFee;
+
+  const isCheckoutValid =
+    cart.length > 0 &&
+    customer.name.trim() &&
+    customer.phone.trim() &&
+    customer.city.trim() &&
+    customer.address.trim();
+
+  const whatsappMessage = useMemo(() => {
+    const orderLines = cart
+      .map(
+        (item, index) =>
+          `${index + 1}. ${item.name}%0A   Size: ${item.size}%0A   Qty: ${item.quantity}%0A   Price: PKR ${(
+            item.price * item.quantity
+          ).toLocaleString()}`
+      )
+      .join("%0A%0A");
+
+    return `Hello, I want to place an order.%0A%0AOrder Details:%0A${orderLines}%0A%0ASubtotal: PKR ${subtotal.toLocaleString()}%0ADelivery: ${
+      deliveryFee === 0 ? "Free" : `PKR ${deliveryFee.toLocaleString()}`
+    }%0ATotal: PKR ${grandTotal.toLocaleString()}%0A%0ACustomer Details:%0AName: ${encodeURIComponent(
+      customer.name
+    )}%0APhone: ${encodeURIComponent(customer.phone)}%0ACity: ${encodeURIComponent(
+      customer.city
+    )}%0AAddress: ${encodeURIComponent(customer.address)}%0APayment: ${encodeURIComponent(
+      customer.paymentMethod
+    )}%0ANotes: ${encodeURIComponent(customer.notes || "None")}`;
+  }, [cart, subtotal, deliveryFee, grandTotal, customer]);
+
+  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappMessage}`;
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100">
@@ -195,21 +244,181 @@ export default function PremiumPakistanStorefront() {
                 </div>
 
                 <div className="border-t border-white/10 pt-5">
-                  <div className="flex items-center justify-between text-sm text-stone-300">
-                    <span>Subtotal</span>
-                    <span>PKR {subtotal.toLocaleString()}</span>
+                  <div className="space-y-2 text-sm text-stone-300">
+                    <div className="flex items-center justify-between">
+                      <span>Subtotal</span>
+                      <span>PKR {subtotal.toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Delivery</span>
+                      <span>{deliveryFee === 0 ? "Free" : `PKR ${deliveryFee.toLocaleString()}`}</span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-white/10 pt-2 text-base text-white">
+                      <span>Total</span>
+                      <span>PKR {grandTotal.toLocaleString()}</span>
+                    </div>
                   </div>
-                  <p className="mt-2 text-xs leading-5 text-stone-500">Delivery, exchange rules, and payment method will be calculated at checkout.</p>
-                  <button className="mt-5 w-full rounded-full bg-white px-5 py-3 font-medium text-stone-950 transition hover:bg-stone-200">
-                    Continue to Checkout
-                  </button>
-                  <button className="mt-3 w-full rounded-full border border-white/10 px-5 py-3 text-sm text-stone-300 transition hover:bg-white hover:text-stone-950">
-                    Order on WhatsApp
+                  <p className="mt-2 text-xs leading-5 text-stone-500">Free delivery above PKR 7,000. Adjust this rule later if your margins cannot handle it.</p>
+                  <button
+                    onClick={() => {
+                      setIsCartOpen(false);
+                      setIsCheckoutOpen(true);
+                    }}
+                    className="mt-5 w-full rounded-full bg-white px-5 py-3 font-medium text-stone-950 transition hover:bg-stone-200"
+                  >
+                    Checkout on WhatsApp
                   </button>
                 </div>
               </>
             )}
           </aside>
+        </div>
+      )}
+
+      {isCheckoutOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/70 px-4 py-8 backdrop-blur-sm">
+          <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-stone-950 p-6 shadow-2xl md:p-8">
+            <div className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-center md:justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-[0.35em] text-stone-400">Checkout</p>
+                <h3 className="mt-2 text-3xl font-semibold">Confirm order details</h3>
+                <p className="mt-2 text-sm text-stone-400">This sends the full order to WhatsApp. No payment gateway needed yet.</p>
+              </div>
+              <button
+                onClick={() => setIsCheckoutOpen(false)}
+                className="w-fit rounded-full border border-white/15 px-4 py-2 text-sm transition hover:bg-white hover:text-stone-950"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="grid gap-8 py-8 lg:grid-cols-[1.2fr_0.8fr]">
+              <div className="space-y-5">
+                <div className="grid gap-5 md:grid-cols-2">
+                  <label className="block">
+                    <span className="text-sm text-stone-300">Full name *</span>
+                    <input
+                      value={customer.name}
+                      onChange={(event) => updateCustomer("name", event.target.value)}
+                      placeholder="Enter your name"
+                      className="mt-2 w-full rounded-2xl border border-white/10 bg-stone-900 px-4 py-3 text-white outline-none placeholder:text-stone-600 focus:border-white/40"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-sm text-stone-300">Phone / WhatsApp *</span>
+                    <input
+                      value={customer.phone}
+                      onChange={(event) => updateCustomer("phone", event.target.value)}
+                      placeholder="03XX XXXXXXX"
+                      className="mt-2 w-full rounded-2xl border border-white/10 bg-stone-900 px-4 py-3 text-white outline-none placeholder:text-stone-600 focus:border-white/40"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid gap-5 md:grid-cols-2">
+                  <label className="block">
+                    <span className="text-sm text-stone-300">City *</span>
+                    <input
+                      value={customer.city}
+                      onChange={(event) => updateCustomer("city", event.target.value)}
+                      placeholder="Lahore, Islamabad, Karachi..."
+                      className="mt-2 w-full rounded-2xl border border-white/10 bg-stone-900 px-4 py-3 text-white outline-none placeholder:text-stone-600 focus:border-white/40"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-sm text-stone-300">Payment method</span>
+                    <select
+                      value={customer.paymentMethod}
+                      onChange={(event) => updateCustomer("paymentMethod", event.target.value)}
+                      className="mt-2 w-full rounded-2xl border border-white/10 bg-stone-900 px-4 py-3 text-white outline-none focus:border-white/40"
+                    >
+                      <option>Cash on Delivery</option>
+                      <option>Bank Transfer</option>
+                      <option>JazzCash / EasyPaisa</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="block">
+                  <span className="text-sm text-stone-300">Complete address *</span>
+                  <textarea
+                    value={customer.address}
+                    onChange={(event) => updateCustomer("address", event.target.value)}
+                    placeholder="House number, street, area, nearest landmark"
+                    rows={4}
+                    className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-stone-900 px-4 py-3 text-white outline-none placeholder:text-stone-600 focus:border-white/40"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="text-sm text-stone-300">Order notes</span>
+                  <textarea
+                    value={customer.notes}
+                    onChange={(event) => updateCustomer("notes", event.target.value)}
+                    placeholder="Any size note, delivery instruction, or preferred colour"
+                    rows={3}
+                    className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-stone-900 px-4 py-3 text-white outline-none placeholder:text-stone-600 focus:border-white/40"
+                  />
+                </label>
+              </div>
+
+              <div className="rounded-[1.5rem] border border-white/10 bg-white/5 p-5">
+                <h4 className="text-xl font-semibold">Order summary</h4>
+                <div className="mt-5 space-y-4">
+                  {cart.map((item) => (
+                    <div key={item.cartKey} className="flex gap-3 border-b border-white/10 pb-4 last:border-0">
+                      <img src={item.image} alt={item.name} className="h-20 w-16 rounded-xl object-cover" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">{item.name}</p>
+                        <p className="mt-1 text-xs text-stone-500">Size {item.size} · Qty {item.quantity}</p>
+                        <p className="mt-2 text-sm text-stone-300">PKR {(item.price * item.quantity).toLocaleString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-5 space-y-2 border-t border-white/10 pt-5 text-sm">
+                  <div className="flex justify-between text-stone-400">
+                    <span>Subtotal</span>
+                    <span>PKR {subtotal.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between text-stone-400">
+                    <span>Delivery</span>
+                    <span>{deliveryFee === 0 ? "Free" : `PKR ${deliveryFee.toLocaleString()}`}</span>
+                  </div>
+                  <div className="flex justify-between pt-2 text-lg font-semibold text-white">
+                    <span>Total</span>
+                    <span>PKR {grandTotal.toLocaleString()}</span>
+                  </div>
+                </div>
+
+                {!isCheckoutValid && (
+                  <p className="mt-5 rounded-2xl border border-red-400/20 bg-red-400/10 p-3 text-xs leading-5 text-red-200">
+                    Fill name, phone, city, address, and add at least one product before sending the order.
+                  </p>
+                )}
+
+                <a
+                  href={isCheckoutValid ? whatsappUrl : undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    if (!isCheckoutValid) event.preventDefault();
+                  }}
+                  className={`mt-5 block rounded-full px-5 py-3 text-center font-medium transition ${
+                    isCheckoutValid
+                      ? "bg-white text-stone-950 hover:bg-stone-200"
+                      : "cursor-not-allowed bg-white/20 text-stone-500"
+                  }`}
+                >
+                  Send Order on WhatsApp
+                </a>
+                <p className="mt-3 text-xs leading-5 text-stone-500">
+                  Replace WHATSAPP_NUMBER at the top of the file with your own business number. Use country code without +.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -274,7 +483,7 @@ export default function PremiumPakistanStorefront() {
             <h3 className="mt-3 text-3xl font-semibold md:text-4xl">New season essentials</h3>
           </div>
           <p className="max-w-xl text-sm leading-6 text-stone-400">
-            This is now more useful: product cards open a product detail section, and the cart stores selected products with size and quantity.
+            The store now supports a cart, customer details, delivery calculation, and WhatsApp checkout.
           </p>
         </div>
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
@@ -387,7 +596,7 @@ export default function PremiumPakistanStorefront() {
         </div>
         <div className="space-y-6 text-stone-300">
           <p className="leading-7">For Pakistan, a premium-looking custom store targeting young buyers is strongest when built around visual categories: fashion, accessories, beauty, gifting, or lifestyle.</p>
-          <p className="leading-7">This design intentionally leans premium: dark palette, large imagery, minimal copy, restrained interface chrome, product detail flow, and a cart drawer.</p>
+          <p className="leading-7">This design intentionally leans premium: dark palette, large imagery, minimal copy, restrained interface chrome, product detail flow, a cart drawer, and WhatsApp checkout.</p>
         </div>
       </section>
 
